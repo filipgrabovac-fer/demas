@@ -1,12 +1,16 @@
+import type { components } from "@/api/schema";
+
 export type NewColumn = {
 	name: string;
 	description: string;
-	type?: "int" | "str" | "bool" | "float";
+	type?: components["schemas"]["FieldTypeEnum"];
 };
 
 export type SchemaField = {
+	id?: number;
 	name: string;
 	description: string;
-	type: "int" | "str" | "bool" | "float";
+	type: components["schemas"]["FieldTypeEnum"];
+	position: number;
 	isOriginal: boolean;
 };

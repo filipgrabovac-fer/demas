@@ -89,74 +89,45 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DataField: {
+            readonly id: number;
+            name: string;
+            field_type: components["schemas"]["FieldTypeEnum"];
+            description?: string;
+            position?: number;
+        };
+        DataFieldWrite: {
+            id?: number | null;
+            name: string;
+            field_type: components["schemas"]["FieldTypeEnum"];
+            /** @default  */
+            description: string;
+            position: number;
+        };
         EnhancedData: {
             readonly id: number;
-            /** @default pending */
-            status: string;
             /** @description Array of objects representing the enhanced data */
             data?: unknown;
+            /** @default pending */
+            status: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
             original_data: number;
+            readonly enhanced_data_fields: components["schemas"]["EnhancedDataField"][];
         };
         EnhancedDataEnhanceRequest: {
             /** @description ID of the OriginalData instance to enhance */
             original_data_id: number;
-            /** @description Schema definition mapping field names to field specs with type and description (e.g., {'id': {'type': 'int', 'description': 'User ID'}}) */
-            schema: {
-                [key: string]: components["schemas"]["SchemaField"];
-            };
+            data_fields: components["schemas"]["DataFieldWrite"][];
         };
-        OriginalData: {
+        EnhancedDataField: {
             readonly id: number;
-            /** @description Schema definition mapping field names to types (e.g., {'id': 'int', 'name': 'str'}) */
-            schema?: {
-                [key: string]: "int" | "str" | "bool" | "float";
-            } | null;
-            data?: unknown;
-            /** Format: date-time */
-            readonly created_at: string;
-            /** Format: date-time */
-            readonly updated_at: string;
-        };
-        PatchedEnhancedData: {
-            readonly id?: number;
-            /** @default pending */
-            status: string;
-            /** @description Array of objects representing the enhanced data */
-            data?: unknown;
-            /** Format: date-time */
-            readonly created_at?: string;
-            /** Format: date-time */
-            readonly updated_at?: string;
-            original_data?: number;
-        };
-        PatchedOriginalData: {
-            readonly id?: number;
-            /** @description Schema definition mapping field names to types (e.g., {'id': 'int', 'name': 'str'}) */
-            schema?: {
-                [key: string]: "int" | "str" | "bool" | "float";
-            } | null;
-            data?: unknown;
-            /** Format: date-time */
-            readonly created_at?: string;
-            /** Format: date-time */
-            readonly updated_at?: string;
-        };
-        SchemaField: {
-            /**
-             * @description Type must be one of: 'int', 'str', 'bool', 'float'
-             *
-             *     * `int` - int
-             *     * `str` - str
-             *     * `bool` - bool
-             *     * `float` - float
-             */
-            type: components["schemas"]["TypeEnum"];
-            /** @description Description of what this field should contain */
+            name: string;
+            field_type: components["schemas"]["FieldTypeEnum"];
             description?: string;
+            position?: number;
         };
         /**
          * @description * `int` - int
@@ -165,7 +136,47 @@ export interface components {
          *     * `float` - float
          * @enum {string}
          */
-        TypeEnum: "int" | "str" | "bool" | "float";
+        FieldTypeEnum: "int" | "str" | "bool" | "float";
+        OriginalData: {
+            readonly id: number;
+            data?: unknown;
+            readonly data_fields: components["schemas"]["DataField"][];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        OriginalDataUpdate: {
+            readonly id: number;
+            data?: unknown;
+            data_fields?: components["schemas"]["DataFieldWrite"][];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PatchedEnhancedData: {
+            readonly id?: number;
+            /** @description Array of objects representing the enhanced data */
+            data?: unknown;
+            /** @default pending */
+            status: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+            original_data?: number;
+            readonly enhanced_data_fields?: components["schemas"]["EnhancedDataField"][];
+        };
+        PatchedOriginalDataUpdate: {
+            readonly id?: number;
+            data?: unknown;
+            data_fields?: components["schemas"]["DataFieldWrite"][];
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -333,12 +344,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No response body */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["EnhancedData"];
+                };
             };
         };
     };
@@ -420,9 +432,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["OriginalData"];
-                "application/x-www-form-urlencoded": components["schemas"]["OriginalData"];
-                "multipart/form-data": components["schemas"]["OriginalData"];
+                "application/json": components["schemas"]["OriginalDataUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["OriginalDataUpdate"];
+                "multipart/form-data": components["schemas"]["OriginalDataUpdate"];
             };
         };
         responses: {
@@ -431,7 +443,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OriginalData"];
+                    "application/json": components["schemas"]["OriginalDataUpdate"];
                 };
             };
         };
@@ -469,9 +481,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedOriginalData"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedOriginalData"];
-                "multipart/form-data": components["schemas"]["PatchedOriginalData"];
+                "application/json": components["schemas"]["PatchedOriginalDataUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOriginalDataUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedOriginalDataUpdate"];
             };
         };
         responses: {
@@ -480,7 +492,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OriginalData"];
+                    "application/json": components["schemas"]["OriginalDataUpdate"];
                 };
             };
         };

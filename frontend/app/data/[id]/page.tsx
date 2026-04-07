@@ -1,18 +1,23 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { DataPreview } from "@/app/data-preview/DataPreview.component";
 import { api } from "@/api/api";
 import { queries } from "@/api/queries";
-import { inferSchema } from "@/app/data-upload-form/data-upload-form";
-import { exportToCSV } from "@/app/data-overview/data-overview";
-import type { ParsedData } from "@/app/data-upload-form/data-upload-form.types";
-import type { SchemaField } from "@/app/data-detail/data-detail.types";
+import {
+	apiDataFieldsToSchemaFields,
+	enhancedDataFieldsToSchemaFields,
+	inferredSchemaToSchemaFields,
+	schemaFieldsToDataFieldWrite,
+} from "@/app/data-detail/data-detail-fields";
 import { SchemaEditor } from "@/app/data-detail/SchemaEditor.component";
-import type { components } from "@/api/schema";
+import type { SchemaField } from "@/app/data-detail/data-detail.types";
+import { exportToCSV } from "@/app/data-overview/data-overview";
+import { inferSchema } from "@/app/data-upload-form/data-upload-form";
+import type { ParsedData } from "@/app/data-upload-form/data-upload-form.types";
 
 export default function DataDetailPage() {
 	const params = useParams();
@@ -23,7 +28,9 @@ export default function DataDetailPage() {
 		api.dataOverview.useGetOriginalDataDetail({ id });
 	const { data: enhancedDataList } = api.dataOverview.useGetEnhancedDataList();
 	const enhanceMutation = api.dataUploadForm.usePostEnhanceData();
+	const patchMutation = api.dataUploadForm.usePatchOriginalData();
 	const deleteMutation = api.dataOverview.useDeleteEnhancedData();
+	const patchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const [error, setError] = useState<string | null>(null);
 	const [enhancedDataId, setEnhancedDataId] = useState<number | null>(null);
@@ -90,31 +97,39 @@ export default function DataDetailPage() {
 			: null;
 	}, [originalData]);
 
-	const storedSchema = useMemo(() => {
-		return (
-			originalData as {
-				schema?: Record<string, "int" | "str" | "bool" | "float">;
-			}
-		)?.schema;
-	}, [originalData]);
-
 	useEffect(() => {
-		if (originalDataParsed && originalDataParsed.length > 0) {
-			const schemaToUse = storedSchema || inferSchema(originalDataParsed);
-			const fields: SchemaField[] = Object.entries(schemaToUse).map(
-				([name, type]) => ({
-					name,
-					type,
-					description: "",
-					isOriginal: true,
-				}),
-			);
-			// Sync external data (originalData schema) to component state
-			// This is necessary to sync external data to component state
-			// eslint-disable-next-line
+		if (!originalData || !originalDataParsed?.length) return;
+		const rows = originalData.data_fields;
+		const next =
+			rows && rows.length > 0
+				? apiDataFieldsToSchemaFields(rows)
+				: inferredSchemaToSchemaFields(inferSchema(originalDataParsed));
+		const t = requestAnimationFrame(() => setSchemaFields(next));
+		return () => cancelAnimationFrame(t);
+	}, [originalData, originalDataParsed]);
+
+	const handleSchemaFieldsChange = useCallback(
+		(fields: SchemaField[]) => {
 			setSchemaFields(fields);
-		}
-	}, [originalDataParsed, storedSchema]);
+			if (patchDebounceRef.current) clearTimeout(patchDebounceRef.current);
+			patchDebounceRef.current = setTimeout(() => {
+				const payload = schemaFieldsToDataFieldWrite(fields);
+				if (payload.length === 0) return;
+				patchMutation.mutate(
+					{ id, body: { data_fields: payload } },
+					{
+						onSuccess: () => {
+							queryClient.invalidateQueries({
+								queryKey:
+									queries.dataOverview.getOriginalDataDetail({ id }).queryKey,
+							});
+						},
+					},
+				);
+			}, 500);
+		},
+		[id, patchMutation, queryClient],
+	);
 
 	const enhancedDataParsed = useMemo(() => {
 		if (!enhancedData) return null;
@@ -123,27 +138,35 @@ export default function DataDetailPage() {
 			: null;
 	}, [enhancedData]);
 
-	const reconstructedSchema = useMemo(() => {
-		if (
-			enhancedDataParsed &&
-			enhancedDataParsed.length > 0 &&
-			enhancedDataStatus === "complete" &&
-			!enhancementSchemaState
-		) {
-			const inferredSchema = inferSchema(enhancedDataParsed);
-			return Object.entries(inferredSchema).map(([name, type]) => ({
-				name,
-				type,
-				description: "",
-				isOriginal: false,
-			}));
+	const reconstructedSchema = useMemo((): SchemaField[] | null => {
+		if (enhancementSchemaState) return null;
+		if (enhancedDataStatus !== "complete" || !enhancedData) return null;
+
+		const rows = enhancedData.enhanced_data_fields;
+		if (rows && Array.isArray(rows) && rows.length > 0) {
+			return enhancedDataFieldsToSchemaFields(rows);
+		}
+		if (enhancedDataParsed && enhancedDataParsed.length > 0) {
+			return inferredSchemaToSchemaFields(
+				inferSchema(enhancedDataParsed),
+			).map((f) => ({ ...f, isOriginal: false }));
 		}
 		return null;
-	}, [enhancedDataParsed, enhancedDataStatus, enhancementSchemaState]);
+	}, [
+		enhancementSchemaState,
+		enhancedData,
+		enhancedDataParsed,
+		enhancedDataStatus,
+	]);
 
 	const enhancementSchema = reconstructedSchema || enhancementSchemaState;
 
 	const handleEnhance = async () => {
+		if (patchDebounceRef.current) {
+			clearTimeout(patchDebounceRef.current);
+			patchDebounceRef.current = null;
+		}
+
 		if (!originalDataParsed || originalDataParsed.length === 0) {
 			setError("No data to enhance");
 			return;
@@ -163,25 +186,14 @@ export default function DataDetailPage() {
 		setError(null);
 
 		try {
-			const schemaDict: Record<
-				string,
-				{ type: "int" | "str" | "bool" | "float"; description: string }
-			> = {};
-			for (const field of schemaFields) {
-				if (field.name.trim()) {
-					schemaDict[field.name.trim()] = {
-						type: field.type,
-						description: field.description || "",
-					};
-				}
-			}
+			const data_fields = schemaFieldsToDataFieldWrite(schemaFields);
 
 			setEnhancementSchemaState([...schemaFields]);
 
-			const result = (await enhanceMutation.mutateAsync({
+			const result = await enhanceMutation.mutateAsync({
 				original_data_id: id,
-				schema: schemaDict,
-			})) as components["schemas"]["EnhancedData"] | undefined;
+				data_fields,
+			});
 
 			if (result?.id) {
 				setEnhancedDataId(result.id);
@@ -195,6 +207,10 @@ export default function DataDetailPage() {
 
 			await queryClient.invalidateQueries({
 				queryKey: queries.dataOverview.getEnhancedDataList().queryKey,
+			});
+
+			await queryClient.invalidateQueries({
+				queryKey: queries.dataOverview.getOriginalDataDetail({ id }).queryKey,
 			});
 		} catch (err) {
 			const errorMessage =
@@ -400,7 +416,7 @@ export default function DataDetailPage() {
 
 						<SchemaEditor
 							fields={schemaFields}
-							onFieldsChange={setSchemaFields}
+							onFieldsChange={handleSchemaFieldsChange}
 							originalFieldNames={
 								originalDataParsed && originalDataParsed.length > 0
 									? Object.keys(originalDataParsed[0])
@@ -412,7 +428,9 @@ export default function DataDetailPage() {
 							<Button
 								onClick={handleEnhance}
 								size="lg"
-								disabled={enhanceMutation.isPending}
+								disabled={
+									enhanceMutation.isPending || patchMutation.isPending
+								}
 							>
 								{enhanceMutation.isPending
 									? "Enhancing..."
@@ -444,7 +462,7 @@ export default function DataDetailPage() {
 
 						<SchemaEditor
 							fields={schemaFields}
-							onFieldsChange={setSchemaFields}
+							onFieldsChange={handleSchemaFieldsChange}
 							originalFieldNames={
 								originalDataParsed && originalDataParsed.length > 0
 									? Object.keys(originalDataParsed[0])
@@ -456,7 +474,9 @@ export default function DataDetailPage() {
 							<Button
 								onClick={handleEnhance}
 								size="lg"
-								disabled={enhanceMutation.isPending}
+								disabled={
+									enhanceMutation.isPending || patchMutation.isPending
+								}
 							>
 								{enhanceMutation.isPending ? "Enhancing..." : "Enhance Data"}
 							</Button>

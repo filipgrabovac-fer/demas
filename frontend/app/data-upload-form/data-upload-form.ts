@@ -1,9 +1,18 @@
+import type { components } from "@/api/schema";
 import type {
 	ParsedData,
 	JsonValue,
 	JsonObject,
 	JsonArray,
 } from "./data-upload-form.types";
+
+export type InferredOriginalSchema = Record<
+	string,
+	{
+		type: components["schemas"]["FieldTypeEnum"];
+		description?: string;
+	}
+>;
 
 export function detectFileType(file: File): "csv" | "json" {
 	const extension = file.name.split(".").pop()?.toLowerCase();
@@ -231,14 +240,12 @@ export function convertToBackendFormat(
 	});
 }
 
-export function inferSchema(
-	parsedData: ParsedData,
-): Record<string, "int" | "str" | "bool" | "float"> {
+export function inferSchema(parsedData: ParsedData): InferredOriginalSchema {
 	if (!parsedData || parsedData.length === 0) {
 		return {};
 	}
 
-	const schema: Record<string, "int" | "str" | "bool" | "float"> = {};
+	const schema: InferredOriginalSchema = {};
 	const columnTypes: Record<string, Set<string>> = {};
 
 	for (const row of parsedData) {
@@ -267,20 +274,20 @@ export function inferSchema(
 
 	for (const [key, types] of Object.entries(columnTypes)) {
 		if (types.has("int") && !types.has("float")) {
-			schema[key] = "int";
+			schema[key] = { type: "int" };
 		} else if (types.has("float")) {
-			schema[key] = "float";
+			schema[key] = { type: "float" };
 		} else if (types.has("bool")) {
-			schema[key] = "bool";
+			schema[key] = { type: "bool" };
 		} else {
-			schema[key] = "str";
+			schema[key] = { type: "str" };
 		}
 	}
 
 	for (const row of parsedData) {
 		for (const key of Object.keys(row)) {
 			if (!schema[key]) {
-				schema[key] = "str";
+				schema[key] = { type: "str" };
 			}
 		}
 	}

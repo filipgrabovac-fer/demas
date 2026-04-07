@@ -108,23 +108,37 @@ def process_single_chunk_task(chunk, chunk_index, schema_dict):
         return {"chunk_index": chunk_index, "success": False, "data": None, "error": error_msg}
 
 
+def _schema_dict_from_enhanced_data_fields(enhanced_data_id):
+    from models.enhanced_data_field import EnhancedDataField
+
+    rows = EnhancedDataField.objects.filter(enhanced_data_id=enhanced_data_id).order_by(
+        "position", "id"
+    )
+    return {
+        r.name: {"type": r.field_type, "description": r.description or ""}
+        for r in rows
+    }
+
+
 @shared_task
-def process_enhancement_coordinator(enhanced_data_id, original_data_list, schema_dict):
+def process_enhancement_coordinator(enhanced_data_id, original_data_list):
     """
     Coordinator task that chunks data and dispatches parallel chunk processing tasks.
     Uses Celery group and chord pattern to process chunks in parallel and collect results.
     """
     try:
+        schema_dict = _schema_dict_from_enhanced_data_fields(enhanced_data_id)
         chunked_data = CsvChunker(original_data_list, 10).chunk()
         total_chunks = len(chunked_data)
-        
+
         if total_chunks == 0:
             from models.enhanced_data import EnhancedData
+
             enhanced_data_obj = EnhancedData.objects.get(id=enhanced_data_id)
             enhanced_data_obj.status = "failed"
             enhanced_data_obj.save()
             return
-        
+
         chunk_tasks = group(
             process_single_chunk_task.s(chunk, chunk_index, schema_dict)
             for chunk_index, chunk in enumerate(chunked_data)

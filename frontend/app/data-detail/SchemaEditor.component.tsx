@@ -41,7 +41,12 @@ const toSnakeCase = (input: string): string => {
 		.toLowerCase();
 };
 
-const typeOptions: components["schemas"]["TypeEnum"][] = ["int", "str", "bool", "float"];
+const typeOptions: components["schemas"]["FieldTypeEnum"][] = [
+	"int",
+	"str",
+	"bool",
+	"float",
+];
 
 export const SchemaEditor = ({
 	fields,
@@ -53,6 +58,7 @@ export const SchemaEditor = ({
 			fields: fields.map((field) => ({
 				...field,
 				type: field.type || "str",
+				position: field.position ?? 0,
 			})),
 		}),
 		[fields],
@@ -98,6 +104,7 @@ export const SchemaEditor = ({
 			name: "",
 			description: "",
 			type: "str",
+			position: 0,
 			isOriginal: false,
 		};
 		const currentFields = form.state.values.fields;
@@ -289,7 +296,7 @@ export const SchemaEditor = ({
 																	onValueChange={(value) => {
 																		if (!readonly) {
 																			fieldType.handleChange(
-																				value as components["schemas"]["TypeEnum"],
+																				value as components["schemas"]["FieldTypeEnum"],
 																			);
 																			form.handleSubmit();
 																		}
