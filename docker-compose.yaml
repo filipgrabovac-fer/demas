@@ -31,6 +31,9 @@ services:
       context: .
       dockerfile: dockerfile
       target: django-runner
+    volumes:
+      - ./src:/app
+      - django_venv:/app/.venv
 
   celery-worker:
     <<: *common
@@ -46,6 +49,9 @@ services:
         condition: service_started
     command: uv run celery -A main.celery worker --loglevel=info --concurrency=5
     restart: unless-stopped
+    volumes:
+      - ./src:/app
+      - celery_venv:/app/.venv
 
   frontend:
     <<: *common
@@ -56,16 +62,23 @@ services:
       target: frontend-runner
       args:
         - NEXT_PUBLIC_BACKEND_API_URL=${NEXT_PUBLIC_BACKEND_API_URL:-http://localhost:8000}
-    working_dir: /app/frontend
+    working_dir: /app
     environment:
       - BACKEND_API_URL=http://localhost:8000
       - NEXT_PUBLIC_BACKEND_API_URL=${NEXT_PUBLIC_BACKEND_API_URL:-http://localhost:8000}
-    command: pnpm start --port 3000
+      - WATCHPACK_POLLING=true
+    command: pnpm dev --port 3000
     ports:
       - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
 
 volumes:
   redis_data:
+  django_venv:
+  celery_venv:
+  frontend_node_modules:
 
 networks:
   demas-network:
