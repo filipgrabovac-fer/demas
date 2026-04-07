@@ -1,0 +1,57 @@
+---
+alwaysApply: true
+description: Django REST Framework conventions for viewsets, serializers, and API structure.
+globs: src/**/*.py
+---
+
+# Rule: DRF Endpoints and Serializers
+
+Use **ModelViewSet** (or **ReadOnlyModelViewSet** when mutations are not needed) as the default for CRUD on a model. Prefer router-registered resources over ad-hoc function-based or standalone API views.
+
+## Viewsets
+
+1. **Prefer `ModelViewSet`** — maps list/retrieve/create/update/partial_update/destroy to standard REST semantics. Register with `DefaultRouter` under `path("api/", include(router.urls))`.
+
+2. **Avoid one-off endpoints** — do not add standalone `APIView` or `@api_view` handlers for the same resource unless there is a strong reason (e.g. file streaming, webhooks). If you need a custom operation on a resource, use **`@action(detail=True|False, ...)`** on the existing viewset so the URL stays grouped with the resource (e.g. `POST /api/enhanced-data/enhance/`).
+
+3. **`get_queryset()`** — always return a queryset (never a list). Use **`select_related`** for `ForeignKey` / `OneToOne` and **`prefetch_related`** for reverse FKs and M2M to avoid N+1 queries on list/detail.
+
+4. **`get_serializer_class()`** — switch serializers by `self.action` when create/update payloads differ from read responses (e.g. writable nested lists vs read-only nested serializers).
+
+5. **Permissions and filtering** — set `permission_classes` / `filter_backends` on the class or base viewset; keep behavior consistent across actions.
+
+## Serializers
+
+1. **Prefer `ModelSerializer`** — declare `fields` or `exclude`; use `read_only_fields` for server-generated or relation IDs as appropriate.
+
+2. **Avoid hand-rolled `Serializer` for whole resources** — use `ModelSerializer` and nested serializers for related models. Reserve plain `Serializer` / `SerializerMethodField` for small composites, validation-only payloads, or non-model request bodies.
+
+3. **Nested data** — use separate serializers for read vs write when shapes differ (e.g. read-only `DataFieldSerializer` on GET, `DataFieldWriteSerializer` on PATCH body). Document the API via drf-spectacular (`extend_schema`, examples) so OpenAPI stays accurate.
+
+4. **Validation** — put cross-field and business rules in `validate` / `validate_<field>` on the serializer, not in views, unless the check depends on `request`.
+
+## File layout
+
+- Keep one primary viewset per resource module under `main/views/` (e.g. `original_data.py`, `enhanced_data.py`).
+- Centralize serializers in `main/serializers.py` or split by domain if the file grows too large (`serializers/original_data.py`, etc.) — stay consistent with the repo.
+
+## Reference pattern
+
+```python
+from rest_framework import viewsets
+
+from main.serializers import OriginalDataSerializer, OriginalDataUpdateSerializer
+from models.original_data import OriginalData
+
+
+class OriginalDataView(viewsets.ModelViewSet):
+    serializer_class = OriginalDataSerializer
+
+    def get_serializer_class(self):
+        if self.action in ("update", "partial_update"):
+            return OriginalDataUpdateSerializer
+        return OriginalDataSerializer
+
+    def get_queryset(self):
+        return OriginalData.objects.all().prefetch_related("data_fields")
+```
