@@ -5,6 +5,7 @@ from main.infer_data_fields import infer_fields_from_data_rows
 from models.data_field import DataField
 from models.enhanced_data import EnhancedData
 from models.enhanced_data_field import EnhancedDataField
+from models.export_log import ExportLog
 from models.original_data import OriginalData
 
 
@@ -157,3 +158,10 @@ class EnhancedDataEnhanceRequestSerializer(serializers.Serializer):
         help_text="ID of the OriginalData instance to enhance",
     )
     data_fields = DataFieldWriteSerializer(many=True)
+
+
+class ExportLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExportLog
+        fields = ["id", "data_type", "name", "exported_at"]
+        read_only_fields = ["id", "exported_at"]

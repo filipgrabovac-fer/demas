@@ -11,6 +11,7 @@ export const Navigation = () => {
 	const navItems = [
 		{ href: "/", label: "Upload Data" },
 		{ href: "/data", label: "View All Data" },
+		{ href: "/guided-logs", label: "Export Logs" },
 	];
 
 	return (
@@ -20,9 +21,10 @@ export const Navigation = () => {
 					<div className="text-lg font-semibold">Data Enhancement</div>
 					<div className="flex gap-2">
 						{navItems.map((item) => {
-							const isActive =
-								pathname === item.href ||
-								(item.href === "/data" && pathname.startsWith("/data/"));
+						const isActive =
+							pathname === item.href ||
+							(item.href === "/data" && pathname.startsWith("/data/")) ||
+							(item.href === "/guided-logs" && pathname.startsWith("/guided-logs"));
 							return (
 								<Link key={item.href} href={item.href}>
 									<Button
