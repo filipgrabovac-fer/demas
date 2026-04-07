@@ -11,6 +11,7 @@ export const Navigation = () => {
 	const navItems = [
 		{ href: "/", label: "Upload Data" },
 		{ href: "/data", label: "View All Data" },
+		{ href: "/vibecoded-logs", label: "Export Logs" },
 	];
 
 	return (
@@ -22,7 +23,8 @@ export const Navigation = () => {
 						{navItems.map((item) => {
 							const isActive =
 								pathname === item.href ||
-								(item.href === "/data" && pathname.startsWith("/data/"));
+								(item.href === "/data" && pathname.startsWith("/data/") && !pathname.startsWith("/data-")) ||
+								(item.href === "/vibecoded-logs" && pathname.startsWith("/vibecoded-logs"));
 							return (
 								<Link key={item.href} href={item.href}>
 									<Button

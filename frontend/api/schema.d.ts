@@ -53,6 +53,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/export-logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_logs_list"];
+        put?: never;
+        post: operations["export_logs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/original-data/": {
         parameters: {
             query?: never;
@@ -116,6 +132,23 @@ export interface components {
             readonly updated_at: string;
             original_data: number;
             readonly enhanced_data_fields: components["schemas"]["EnhancedDataField"][];
+        };
+        /**
+         * @description * `original` - Original
+         *     * `enhanced` - Enhanced
+         * @enum {string}
+         */
+        DataTypeEnum: "original" | "enhanced";
+        ExportLog: {
+            readonly id: number;
+            data_type: components["schemas"]["DataTypeEnum"];
+            data_name: string;
+            /** Format: date-time */
+            readonly exported_at: string;
+        };
+        ExportLogCreate: {
+            data_type: components["schemas"]["DataTypeEnum"];
+            data_name: string;
         };
         EnhancedDataEnhanceRequest: {
             /** @description ID of the OriginalData instance to enhance */
@@ -350,6 +383,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnhancedData"];
+                };
+            };
+        };
+    };
+    export_logs_list: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLog"][];
+                };
+            };
+        };
+    };
+    export_logs_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportLogCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExportLogCreate"];
+                "multipart/form-data": components["schemas"]["ExportLogCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLog"];
                 };
             };
         };

@@ -30,6 +30,7 @@ export default function DataDetailPage() {
 	const enhanceMutation = api.dataUploadForm.usePostEnhanceData();
 	const patchMutation = api.dataUploadForm.usePatchOriginalData();
 	const deleteMutation = api.dataOverview.useDeleteEnhancedData();
+	const logExportMutation = api.vibecodedLogs.usePostExportLog();
 	const patchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const [error, setError] = useState<string | null>(null);
@@ -225,12 +226,16 @@ export default function DataDetailPage() {
 
 	const handleExportOriginal = () => {
 		if (!originalDataParsed) return;
-		exportToCSV(originalDataParsed, `original-data-${id}.csv`);
+		const name = `original-data-${id}`;
+		exportToCSV(originalDataParsed, `${name}.csv`);
+		logExportMutation.mutate({ data_type: "original", data_name: name });
 	};
 
 	const handleExportEnhanced = () => {
 		if (!enhancedDataParsed) return;
-		exportToCSV(enhancedDataParsed, `enhanced-data-${id}.csv`);
+		const name = `enhanced-data-${id}`;
+		exportToCSV(enhancedDataParsed, `${name}.csv`);
+		logExportMutation.mutate({ data_type: "enhanced", data_name: name });
 	};
 
 	const handleDeleteEnhancedData = async () => {

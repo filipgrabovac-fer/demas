@@ -3,6 +3,7 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 from main.views.enhanced_data import EnhancedDataView
+from main.views.export_log import ExportLogView
 from main.views.original_data import OriginalDataView
 
 
@@ -10,6 +11,7 @@ from main.views.original_data import OriginalDataView
 router = DefaultRouter()
 router.register(r'original-data', OriginalDataView, basename='original-data')
 router.register(r'enhanced-data', EnhancedDataView, basename='enhanced-data')
+router.register(r'export-logs', ExportLogView, basename='export-logs')
 
 urlpatterns = [
     path('admin/', admin.site.urls),

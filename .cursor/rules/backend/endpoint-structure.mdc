@@ -55,3 +55,11 @@ class OriginalDataView(viewsets.ModelViewSet):
     def get_queryset(self):
         return OriginalData.objects.all().prefetch_related("data_fields")
 ```
+
+
+## Schema Generation
+
+> **After changing serializers or any types that could affect the OpenAPI schema, run:**
+> ```
+> just schema
+> ```
